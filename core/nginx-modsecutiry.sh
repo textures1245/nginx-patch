@@ -11,6 +11,10 @@ SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )"
 WORKSPACE_ROOT="$SCRIPT_DIR/.."
 MODSEC_REPO_DIR="$WORKSPACE_ROOT/nginx/modsecurity"
 
+echo "Script directory: $SCRIPT_DIR"
+echo "Workspace root: $WORKSPACE_ROOT"
+echo "ModSecurity repo directory: $MODSEC_REPO_DIR"
+
 # Function to compare versions
 vercomp () {
     if [[ $1 == $2 ]]
@@ -71,6 +75,8 @@ fi
 SO_FILENAME="ngx_http_modsecurity_module.so"
 PRECOMPILED_SO="$MODSEC_REPO_DIR/v$NGINX_VERSION/$SO_FILENAME"
 
+echo "Looking for pre-compiled module at: $PRECOMPILED_SO"
+
 # 4. Check for Pre-compiled .so or Compile
 if [ -f "$PRECOMPILED_SO" ]; then
     echo "Found pre-compiled module for version $NGINX_VERSION at $PRECOMPILED_SO"
@@ -80,15 +86,17 @@ else
     
     # Install Build Dependencies
     echo "Installing build dependencies..."
-    apt-get update
-    apt-get install -y libmodsecurity3 libmodsecurity-dev git build-essential libpcre3 libpcre3-dev libssl-dev zlib1g-dev wget
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update -qq
+    apt-get install -y -qq libmodsecurity3 libmodsecurity-dev git build-essential libpcre3 libpcre3-dev libssl-dev zlib1g-dev wget
 
     WORKDIR=$(mktemp -d)
     cd "$WORKDIR"
 
     # Download Nginx Source
     echo "Downloading Nginx source for version $NGINX_VERSION..."
-    wget "http://nginx.org/download/nginx-$NGINX_VERSION.tar.gz"
+    wget -q "http://nginx.org/download/nginx-$NGINX_VERSION.tar.gz"
+    echo "Extracting Nginx source..."
     tar -zxf "nginx-$NGINX_VERSION.tar.gz"
     
     # Clone ModSecurity-nginx Connector
@@ -120,7 +128,10 @@ fi
 echo "Setting up ModSecurity configuration..."
 
 # Install libmodsecurity3 if not already installed (needed for runtime)
-apt-get install -y libmodsecurity3
+export DEBIAN_FRONTEND=noninteractive
+if ! dpkg -l | grep -q libmodsecurity3; then
+    apt-get install -y -qq libmodsecurity3
+fi
 
 # Edit nginx.conf to load module
 NGINX_CONF="/etc/nginx/nginx.conf"
@@ -141,8 +152,8 @@ mkdir -p /etc/nginx/modsec
 
 # Download recommended config
 echo "Downloading recommended ModSecurity config..."
-wget https://raw.githubusercontent.com/SpiderLabs/ModSecurity/v3/master/modsecurity.conf-recommended -O /etc/nginx/modsec/modsecurity.conf
-wget https://raw.githubusercontent.com/SpiderLabs/ModSecurity/v3/master/unicode.mapping -O /etc/nginx/modsec/unicode.mapping
+wget -q https://raw.githubusercontent.com/SpiderLabs/ModSecurity/v3/master/modsecurity.conf-recommended -O /etc/nginx/modsec/modsecurity.conf
+wget -q https://raw.githubusercontent.com/SpiderLabs/ModSecurity/v3/master/unicode.mapping -O /etc/nginx/modsec/unicode.mapping
 
 # Enable Rule Engine
 sed -i 's/SecRuleEngine DetectionOnly/SecRuleEngine On/' /etc/nginx/modsec/modsecurity.conf
@@ -153,7 +164,7 @@ if [ -d "/etc/nginx/modsec/coreruleset" ]; then
     echo "Removing existing coreruleset directory..."
     rm -rf /etc/nginx/modsec/coreruleset
 fi
-git clone https://github.com/coreruleset/coreruleset /etc/nginx/modsec/coreruleset
+git clone -q --depth 1 https://github.com/coreruleset/coreruleset /etc/nginx/modsec/coreruleset
 cp /etc/nginx/modsec/coreruleset/crs-setup.conf.example /etc/nginx/modsec/coreruleset/crs-setup.conf
 
 # Create main.conf
