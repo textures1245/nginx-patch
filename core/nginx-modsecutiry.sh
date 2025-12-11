@@ -59,11 +59,13 @@ echo "Detected Nginx version: $NGINX_VERSION"
 
 # 2. Check Compatibility (>= 1.9.11)
 # 1.9.11 is the first version to support dynamic modules
-vercomp "$NGINX_VERSION" "1.9.11"
-if [ $? -eq 2 ]; then
+echo "Checking version compatibility..."
+vercomp "$NGINX_VERSION" "1.9.11" || VERSION_RESULT=$?
+if [ "${VERSION_RESULT:-0}" -eq 2 ]; then
     echo "Nginx version $NGINX_VERSION is older than 1.9.11. Dynamic modules are not supported. Exiting gracefully."
     exit 0
 fi
+echo "Version check passed: $NGINX_VERSION >= 1.9.11"
 
 # 3. Determine Module Path
 # Standard location for modules on Ubuntu/Debian
