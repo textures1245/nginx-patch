@@ -295,7 +295,7 @@ if [ -f "$NGINX_CONF" ]; then
     else
         log_success "load_module directive already present"
     fi
-    
+
     # Add modsecurity directives to http block
     if ! grep -q "modsecurity on;" "$NGINX_CONF"; then
         log_step "Adding modsecurity directives to http block..."
